@@ -10,12 +10,15 @@ markdown: kramdown
 kramdown:
   input: GFM
   hard_wrap: false
+  gfm_quirks: paragraph_end
   syntax_highlighter_opts:
+    default_lang: plaintext
     disable: true
 
 exclude:
   - README.md
   - scripts/
+  - tests/
   - node_modules/
   - .talewright/
   - vendor/
