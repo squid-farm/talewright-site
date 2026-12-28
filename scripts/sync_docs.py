@@ -20,6 +20,7 @@ EXCLUDED = ("developer/", "guide/debugger-test-plan.md")
 SECTION_INDEXES = ("guide/README.md", "README.md")
 
 LINK = re.compile(r"(!?\[[^\]]*\]\()([^)\s]+)(\))")
+WRAPPED_LINK = re.compile(r"(!?\[[^\]\r\n]*\]\([ \t]*\r?\n[ \t]*)([^)\s]+)(\))")
 FENCE = re.compile(r"^\s*(```|~~~)")
 
 
@@ -60,20 +61,34 @@ def rewrite_target(target, rel, public, assets):
 
 
 def rewrite_links(text, rel, public, assets):
-    lines, in_fence = [], False
+    lines, pending, in_fence = [], [], False
+
+    def rewrite(match):
+        return match.group(1) + rewrite_target(match.group(2), rel, public, assets) + match.group(3)
+
+    def flush():
+        single_line = []
+        for line in pending:
+            parts = re.split(r"(`+[^`]*`+)", line)
+            for i in range(0, len(parts), 2):
+                parts[i] = LINK.sub(rewrite, parts[i])
+            single_line.append("".join(parts))
+        # Code spans can cross lines, so protect them before matching wrapped links.
+        parts = re.split(r"(`+(?:(?!\r?\n[ \t]*\r?\n)[^`])*`+)", "".join(single_line))
+        for i in range(0, len(parts), 2):
+            parts[i] = WRAPPED_LINK.sub(rewrite, parts[i])
+        lines.append("".join(parts))
+        pending.clear()
+
     for line in text.splitlines(keepends=True):
         if FENCE.match(line):
             in_fence = not in_fence
         if in_fence or FENCE.match(line):
+            flush()
             lines.append(line)
             continue
-        # Leave inline code spans untouched; only odd-indexed parts are code.
-        parts = re.split(r"(`+[^`]*`+)", line)
-        for i in range(0, len(parts), 2):
-            parts[i] = LINK.sub(
-                lambda m: m.group(1) + rewrite_target(m.group(2), rel, public, assets) + m.group(3),
-                parts[i])
-        lines.append("".join(parts))
+        pending.append(line)
+    flush()
     return "".join(lines)
 
 
