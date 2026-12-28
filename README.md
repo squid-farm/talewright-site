@@ -16,6 +16,7 @@ a generated, git-ignored `docs/` folder:
 - Published: `docs/README.md`, `docs/guide/` and `docs/reference/`, plus `docs/images/`.
 - Not published: `docs/developer/` and `docs/guide/debugger-test-plan.md`. Links to them, and to anything
   else outside `docs/`, point to GitHub.
+- Single-line and wrapped inline link destinations are rewritten for the published site; code examples stay unchanged.
 - Each page gets its title and description from its first heading and paragraph, and links to its source file.
 
 The site rebuilds on every push to `main`, daily at 06:23 UTC, and when you run the **Site** workflow

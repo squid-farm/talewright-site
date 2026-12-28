@@ -58,6 +58,20 @@ class RewriteLinksTests(unittest.TestCase):
             expected,
         )
 
+    def test_code_spans_require_matching_backtick_runs(self):
+        code = (
+            "``a`[Example](\nplaying-and-saving.md#section)`b`c``\n"
+            "``a```[Single](playing-and-saving.md#section)\n"
+            "[Wrapped](\nplaying-and-saving.md#section)```b``\n"
+        )
+        link = "`unmatched [Link](\nplaying-and-saving.md#section)``\n"
+        public = {"guide/playing-and-saving.md"}
+
+        self.assertEqual(
+            rewrite_links(code + link, "guide/language-versions.md", public, set()),
+            code + link.replace(".md", ".html"),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

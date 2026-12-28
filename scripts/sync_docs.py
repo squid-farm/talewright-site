@@ -22,6 +22,8 @@ SECTION_INDEXES = ("guide/README.md", "README.md")
 LINK = re.compile(r"(!?\[[^\]]*\]\()([^)\s]+)(\))")
 WRAPPED_LINK = re.compile(r"(!?\[[^\]\r\n]*\]\([ \t]*\r?\n[ \t]*)([^)\s]+)(\))")
 FENCE = re.compile(r"^\s*(```|~~~)")
+# Match whole backtick runs of equal length without crossing a blank line.
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n)[\s\S])*?(?<!`)\1(?!`)")
 
 
 def is_public(rel):
@@ -66,18 +68,18 @@ def rewrite_links(text, rel, public, assets):
     def rewrite(match):
         return match.group(1) + rewrite_target(match.group(2), rel, public, assets) + match.group(3)
 
+    def rewrite_prose(prose):
+        single_line = "".join(LINK.sub(rewrite, line) for line in prose.splitlines(keepends=True))
+        return WRAPPED_LINK.sub(rewrite, single_line)
+
     def flush():
-        single_line = []
-        for line in pending:
-            parts = re.split(r"(`+[^`]*`+)", line)
-            for i in range(0, len(parts), 2):
-                parts[i] = LINK.sub(rewrite, parts[i])
-            single_line.append("".join(parts))
-        # Code spans can cross lines, so protect them before matching wrapped links.
-        parts = re.split(r"(`+(?:(?!\r?\n[ \t]*\r?\n)[^`])*`+)", "".join(single_line))
-        for i in range(0, len(parts), 2):
-            parts[i] = WRAPPED_LINK.sub(rewrite, parts[i])
-        lines.append("".join(parts))
+        chunk = "".join(pending)
+        start = 0
+        for span in CODE_SPAN.finditer(chunk):
+            lines.append(rewrite_prose(chunk[start:span.start()]))
+            lines.append(span.group())
+            start = span.end()
+        lines.append(rewrite_prose(chunk[start:]))
         pending.clear()
 
     for line in text.splitlines(keepends=True):
