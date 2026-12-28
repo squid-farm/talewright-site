@@ -12,18 +12,12 @@ import re
 import shutil
 import sys
 
-REPO_URL = "https://github.com/squid-farm/talewright"
-BRANCH = "main"
-
 # Developer/technical material stays on GitHub, outside the public flow.
 EXCLUDED = ("developer/", "guide/debugger-test-plan.md")
 SECTION_INDEXES = ("guide/README.md", "README.md")
 
 LINK = re.compile(r"(!?\[[^\]]*\]\()([^)\s]+)(\))")
-WRAPPED_LINK = re.compile(r"(!?\[[^\]\r\n]*\]\([ \t]*\r?\n[ \t]*)([^)\s]+)(\))")
 FENCE = re.compile(r"^\s*(```|~~~)")
-# Match whole backtick runs of equal length without crossing a blank line.
-CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\r?\n[ \t]*\r?\n)[\s\S])*?(?<!`)\1(?!`)")
 
 
 def is_public(rel):
@@ -34,64 +28,6 @@ def output_name(rel):
     """docs/guide/README.md becomes docs/guide/index.md so it serves at /docs/guide/."""
     path = PurePosixPath(rel)
     return str(path.with_name("index.md")) if path.name == "README.md" else rel
-
-
-def page_url(rel):
-    """URL path relative to /docs/: '' for the docs home, 'guide/' for an index page."""
-    out = output_name(rel)
-    return out[: -len("index.md")] if out.endswith("index.md") else out[:-3] + ".html"
-
-
-def rewrite_target(target, rel, public, assets):
-    if re.match(r"^[a-z][a-z0-9+.-]*:|^#|^/", target, re.I):
-        return target
-    path, _, anchor = target.partition("#")
-    anchor = "#" + anchor if anchor else ""
-    source_dir = posixpath.dirname(rel) or "."
-    resolved = posixpath.normpath(posixpath.join(posixpath.dirname(rel), path))
-    if resolved.startswith("../"):
-        return f"{REPO_URL}/blob/{BRANCH}/{resolved[3:]}{anchor}"
-    if resolved in public:
-        url = page_url(resolved)
-        link = posixpath.relpath(url or ".", source_dir)
-        if url == "" or url.endswith("/"):
-            link = link.rstrip("/") + "/" if link != "." else "./"
-        return link + anchor
-    if resolved in assets:
-        return path + anchor
-    return f"{REPO_URL}/blob/{BRANCH}/docs/{resolved}{anchor}"
-
-
-def rewrite_links(text, rel, public, assets):
-    lines, pending, in_fence = [], [], False
-
-    def rewrite(match):
-        return match.group(1) + rewrite_target(match.group(2), rel, public, assets) + match.group(3)
-
-    def rewrite_prose(prose):
-        single_line = "".join(LINK.sub(rewrite, line) for line in prose.splitlines(keepends=True))
-        return WRAPPED_LINK.sub(rewrite, single_line)
-
-    def flush():
-        chunk = "".join(pending)
-        start = 0
-        for span in CODE_SPAN.finditer(chunk):
-            lines.append(rewrite_prose(chunk[start:span.start()]))
-            lines.append(span.group())
-            start = span.end()
-        lines.append(rewrite_prose(chunk[start:]))
-        pending.clear()
-
-    for line in text.splitlines(keepends=True):
-        if FENCE.match(line):
-            in_fence = not in_fence
-        if in_fence or FENCE.match(line):
-            flush()
-            lines.append(line)
-            continue
-        pending.append(line)
-    flush()
-    return "".join(lines)
 
 
 def plain(text):
@@ -171,10 +107,9 @@ def main():
             # Talemark examples use braces; never let Liquid interpret doc content.
             "{% raw %}",
         ]
-        body = rewrite_links(text, rel, public, assets)
         target = args.output / output_name(rel)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text("\n".join(front) + "\n" + body.rstrip("\n") + "\n{% endraw %}\n", encoding="utf-8")
+        target.write_text("\n".join(front) + "\n" + text.rstrip("\n") + "\n{% endraw %}\n", encoding="utf-8")
     for rel in sorted(assets):
         target = args.output / rel
         target.parent.mkdir(parents=True, exist_ok=True)

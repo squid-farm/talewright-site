@@ -13,9 +13,14 @@ kramdown:
   syntax_highlighter_opts:
     disable: true
 
+# Rewrite parsed HTML after rendering, not Markdown source before rendering.
+relative_links:
+  enabled: false
+
 exclude:
   - README.md
   - scripts/
+  - tests/
   - node_modules/
   - .talewright/
   - vendor/

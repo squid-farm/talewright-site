@@ -16,7 +16,9 @@ a generated, git-ignored `docs/` folder:
 - Published: `docs/README.md`, `docs/guide/` and `docs/reference/`, plus `docs/images/`.
 - Not published: `docs/developer/` and `docs/guide/debugger-test-plan.md`. Links to them, and to anything
   else outside `docs/`, point to GitHub.
-- Single-line and wrapped inline link destinations are rewritten for the published site; code examples stay unchanged.
+- Jekyll renders the copied Markdown before [`scripts/rewrite-doc-links.js`](scripts/rewrite-doc-links.js)
+  rewrites links and images in the rendered docs. This uses Jekyll's interpretation of the Markdown
+  rather than trying to find Markdown links in the source.
 - Each page gets its title and description from its first heading and paragraph, and links to its source file.
 
 The site rebuilds on every push to `main`, daily at 06:23 UTC, and when you run the **Site** workflow
@@ -31,6 +33,7 @@ manually. Run it manually after merging a docs change in `squid-farm/talewright`
 | `_data/doc_sections.yml` | Docs sidebar groups |
 | `assets/site.css` | All styling |
 | `scripts/sync_docs.py` | Copies and adapts the public docs |
+| `scripts/rewrite-doc-links.js` | Resolves rendered docs links to published pages, copied assets, or GitHub |
 | `scripts/build_search_index.py` | Generates one search record per built heading section |
 | `scripts/check_site.py` | Checks required pages, titles, descriptions, internal links, anchors and search records |
 | `.github/workflows/site.yml` | Builds and checks on pull requests; deploys from `main` |
@@ -49,10 +52,12 @@ python3 scripts/sync_docs.py ../talewright docs
 docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/site" -e GITHUB_WORKSPACE=/site \
   -e INPUT_SOURCE=./ -e INPUT_DESTINATION=./_site -e GITHUB_REPOSITORY=squid-farm/talewright-site \
   ghcr.io/actions/jekyll-build-pages:v1.0.13
+npm run rewrite:docs -- _site
 python3 scripts/build_search_index.py _site
 npm run build:search -- --outfile=_site/assets/search.js
 cp node_modules/minisearch/LICENSE.txt _site/assets/minisearch.LICENSE.txt
 python3 -m unittest discover -s tests -v
+npm run test:docs
 npm run test:search
 python3 scripts/check_site.py _site
 npx playwright install chromium

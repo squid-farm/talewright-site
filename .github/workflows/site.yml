@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Install search dependencies
+      - name: Install site build dependencies
         run: npm ci
       - name: Check out the docs from squid-farm/talewright
         uses: actions/checkout@v4
@@ -46,15 +46,18 @@ jobs:
           destination: ./_site
       - name: Make container build output writable by the runner
         run: sudo chown -R "$(id -u):$(id -g)" _site
+      - name: Rewrite links in rendered documentation
+        run: npm run rewrite:docs -- _site
       - name: Generate the section search index
         run: python3 scripts/build_search_index.py _site
       - name: Bundle the on-demand search code
         run: npm run build:search -- --outfile=_site/assets/search.js
       - name: Include the MiniSearch license
         run: cp node_modules/minisearch/LICENSE.txt _site/assets/minisearch.LICENSE.txt
-      - name: Test search indexing and behavior
+      - name: Test documentation links and search behavior
         run: |
           python3 -m unittest discover -s tests -v
+          npm run test:docs
           npm run test:search
       - name: Check pages, links and anchors
         run: python3 scripts/check_site.py _site
