@@ -16,7 +16,11 @@ a generated, git-ignored `docs/` folder:
 - Published: `docs/README.md`, `docs/guide/` and `docs/reference/`, plus `docs/images/`.
 - Not published: `docs/developer/` and `docs/guide/debugger-test-plan.md`. Links to them, and to anything
   else outside `docs/`, point to GitHub.
-- Each page gets its title and description from its first heading and paragraph, and links to its source file.
+- Jekyll's Kramdown converter renders each page. [`_plugins/talewright_docs.rb`](_plugins/talewright_docs.rb)
+  then takes the page title from the first level-one heading and the description from the first top-level
+  paragraph. It orders the sidebar from the links in the docs index pages and rewrites relative links and images
+  to the published page, copied image or GitHub file. Code examples are never treated as links.
+- Each page links to its source file.
 
 The site rebuilds on every push to `main`, daily at 06:23 UTC, and when you run the **Site** workflow
 manually. Run it manually after merging a docs change in `squid-farm/talewright` to publish it straight away.
@@ -29,28 +33,30 @@ manually. Run it manually after merging a docs change in `squid-farm/talewright`
 | `_layouts/` | Shared page layout and the docs layout with its sidebar |
 | `_data/doc_sections.yml` | Docs sidebar groups |
 | `assets/site.css` | All styling |
-| `scripts/sync_docs.py` | Copies and adapts the public docs |
+| `scripts/sync_docs.py` | Copies the public docs and records their source paths |
+| `_plugins/talewright_docs.rb` | Sets docs titles, descriptions and sidebar order and rewrites docs links from Kramdown's output |
 | `scripts/build_search_index.py` | Generates one search record per built heading section |
 | `scripts/check_site.py` | Checks required pages, titles, descriptions, internal links, anchors and search records |
 | `.github/workflows/site.yml` | Builds and checks on pull requests; deploys from `main` |
 
-The site uses GitHub Pages' built-in Jekyll ([`actions/jekyll-build-pages`](https://github.com/actions/jekyll-build-pages)).
+The workflow builds the site with Jekyll 4 from the pinned [`Gemfile.lock`](Gemfile.lock), then deploys it with
+GitHub Pages. GitHub's built-in Pages build is not used, because it does not run custom plugins.
 Search uses MiniSearch in the browser. A small loader fetches the search engine bundle and index only when a visitor
 opens search; the build bundles MiniSearch locally, with no hosted search service or theme dependency.
 
 ## Build locally
 
-You need Node.js 22, Python 3 and Docker (or Podman), plus a checkout of `squid-farm/talewright`.
+You need Ruby 3.3 with Bundler, Node.js 22 and Python 3, plus a checkout of `squid-farm/talewright`.
 
 ```bash
+bundle install
 npm ci
 python3 scripts/sync_docs.py ../talewright docs
-docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/site" -e GITHUB_WORKSPACE=/site \
-  -e INPUT_SOURCE=./ -e INPUT_DESTINATION=./_site -e GITHUB_REPOSITORY=squid-farm/talewright-site \
-  ghcr.io/actions/jekyll-build-pages:v1.0.13
+JEKYLL_ENV=production bundle exec jekyll build
 python3 scripts/build_search_index.py _site
 npm run build:search -- --outfile=_site/assets/search.js
 cp node_modules/minisearch/LICENSE.txt _site/assets/minisearch.LICENSE.txt
+bundle exec ruby tests/test_docs_plugin.rb
 python3 -m unittest discover -s tests -v
 npm run test:search
 python3 scripts/check_site.py _site
